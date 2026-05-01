@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Driving Licence OCR Verification System</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+    padding: 40px;
+    text-align: center;
+}
+
+.container {
+    background: white;
+    width: 500px;
+    margin: auto;
+    padding: 30px;
+    border-radius: 14px;
+    box-shadow: 0px 4px 18px rgba(0, 0, 0, 0.1);
+    transition: 0.3s;
+}
+
+.container:hover {
+    transform: translateY(-4px);
+}
+
+h2 {
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    color: #555;
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+input[type="file"] {
+    margin-bottom: 15px;
+}
+
+button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 5px;
+    font-size: 14px;
+    background: #007bff;
+    color: white;
+}
+
+button:hover {
+    background: #0056b3;
+}
+
+#dropArea {
+    border: 2px dashed #aaa;
+    padding: 20px;
+    border-radius: 10px;
+    margin-top: 10px;
+    cursor: pointer;
+    background: #fafafa;
+}
+
+#dropArea:hover {
+    background: #f1f1f1;
+}
+
+#preview {
+    margin-top: 20px;
+}
+
+img {
+    max-width: 100%;
+    border-radius: 8px;
+    margin-top: 10px;
+}
+
+#result {
+    margin-top: 25px;
+    text-align: left;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+td {
+    padding: 10px;
+    border-bottom: 1px solid #ddd;
+    vertical-align: top;
+}
+
+.label {
+    font-weight: bold;
+    width: 40%;
+}
+
+.valid {
+    color: green;
+    font-weight: bold;
+}
+
+.invalid {
+    color: red;
+    font-weight: bold;
+}
+
+.not-found {
+    color: red;
+    font-style: italic;
+}
+
+.loader {
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #007bff;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    margin: auto;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    100% {
+        transform: rotate(360deg);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Driving Licence Verification System</h2>
+    <p class="subtitle">
+        Upload a Driving Licence Image to Extract and Verify Details
+    </p>
+
+    <input type="file" id="fileInput">
+
+    <div id="dropArea">
+        Drag & Drop Driving Licence Image Here
+    </div>
+
+    <br>
+
+    <button onclick="uploadFile()">Upload & Process</button>
+    <button onclick="downloadExcel()">Download Excel</button>
+
+    <div id="preview"></div>
+    <div id="result"></div>
+
+</div>
+
+<script>
+
+let selectedFile = null;
+
+// --------------------------------------------------
+// File Input
+// --------------------------------------------------
+document.getElementById("fileInput").addEventListener("change", function () {
+    selectedFile = this.files[0];
+    showPreview(selectedFile);
+});
+
+// --------------------------------------------------
+// Drag & Drop
+// --------------------------------------------------
+const dropArea = document.getElementById("dropArea");
+
+dropArea.addEventListener("dragover", (e) => {
+    e.preventDefault();
+});
+
+dropArea.addEventListener("drop", (e) => {
+    e.preventDefault();
+
+    selectedFile = e.dataTransfer.files[0];
+    showPreview(selectedFile);
+});
+
+// --------------------------------------------------
+// Preview Image
+// --------------------------------------------------
+function showPreview(file) {
+    if (!file) return;
+
+    document.getElementById("preview").innerHTML = `
+        <img src="${URL.createObjectURL(file)}" alt="Preview">
+        <p>
+            <strong>${file.name}</strong><br>
+            Size: ${(file.size / 1024).toFixed(1)} KB
+        </p>
+    `;
+}
+
+// --------------------------------------------------
+// Highlight Function
+// --------------------------------------------------
+function highlight(value) {
+    if (!value || value === "") {
+        return `<span class="not-found">Not Found</span>`;
+    }
+
+    if (value === "Valid Licence" || value === "Active") {
+        return `<span class="valid">${value}</span>`;
+    }
+
+    if (
+        value === "Invalid Licence" ||
+        value === "Expired" ||
+        value === "Verification Failed"
+    ) {
+        return `<span class="invalid">${value}</span>`;
+    }
+
+    return value;
+}
+
+// --------------------------------------------------
+// Upload File
+// --------------------------------------------------
+async function uploadFile() {
+
+    if (!selectedFile) {
+        alert("Please select a file first.");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", selectedFile);
+
+    document.getElementById("result").innerHTML = `
+        <div class="loader"></div>
+        <p style="text-align:center;">Processing image...</p>
+    `;
+
+    try {
+        const response = await fetch(
+            "http://127.0.0.1:8000/upload/",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Server error occurred");
+        }
+
+        const result = await response.json();
+
+        if (result.error) {
+            throw new Error(result.error);
+        }
+
+        const d = result.data;
+
+        document.getElementById("result").innerHTML = `
+            <h3>Extracted Driving Licence Details</h3>
+
+            <table>
+                <tr>
+                    <td class="label">Name</td>
+                    <td>${highlight(d.Name)}</td>
+                </tr>
+
+                <tr>
+                    <td class="label">Father Name</td>
+                    <td>${highlight(d["Father Name"])}</td>
+                </tr>
+
+                <tr>
+                    <td class="label">Date of Birth</td>
+                    <td>${highlight(d.DOB)}</td>
+                </tr>
+
+                <tr>
+                    <td class="label">DL Number</td>
+                    <td>${highlight(d["DL Number"])}</td>
+                </tr>
+
+                <tr>
+                    <td class="label">Issue Date</td>
+                    <td>${highlight(d["Issue Date"])}</td>
+                </tr>
+
+                <tr>
+                    <td class="label">Valid Till</td>
+                    <td>${highlight(d["Valid Till"])}</td>
+                </tr>
+
+                <tr>
+                    <td class="label">Address</td>
+                    <td>${highlight(d.Address)}</td>
+                </tr>
+
+                <tr>
+                    <td class="label">Licence Status</td>
+                    <td>${highlight(d["Licence Status"])}</td>
+                </tr>
+
+                <tr>
+                    <td class="label">Expiry Status</td>
+                    <td>${highlight(d["Expiry Status"])}</td>
+                </tr>
+            </table>
+        `;
+
+    } catch (error) {
+        document.getElementById("result").innerHTML = `
+            <p class="invalid">
+                Error: ${error.message}
+            </p>
+        `;
+    }
+}
+
+// --------------------------------------------------
+// Download Excel
+// --------------------------------------------------
+function downloadExcel() {
+    window.open(
+        "http://127.0.0.1:8000/download/",
+        "_blank"
+    );
+}
+
+</script>
+
+</body>
+</html>
